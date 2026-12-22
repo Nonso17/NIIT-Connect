@@ -62,7 +62,7 @@
         {% for user in users %}
         <tr>
             <td><span class="badge-pill">{{ user.date_joined|date:"M d, Y" }}</span></td>
-            <td style="font-weight: 500; color: var(--color-text-main)">{{user.email}}</td>
+            <td style="font-weight: 500; color: var(--color-text-main)">{{ user.email|default:user.username }}</td>
             <td>
                 <div class="actions-cell" style="justify-content: flex-end">
                     <button type="button" class="action-btn clickable-avatar" data-profile-id="{{ user.id }}" title="View Profile" style="border:none; background:transparent; cursor:pointer; padding:8px;">

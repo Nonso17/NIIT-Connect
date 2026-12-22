@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.cache import never_cache
 from django.contrib.auth.models import User
+from django.db.models import Q
 from django.contrib import messages
 from accounts.models import StudentProfile
 from posts.models import Post
@@ -35,12 +36,14 @@ def admin_panel(request):
 
 
 def manage_users(request):
-    search = request.GET.get("search")
+    search = request.GET.get("search", "").strip()
 
     if search:
-        users = User.objects.filter(is_staff=False, username__icontains=search)
+        users = User.objects.filter(
+            Q(username__icontains=search) | Q(email__icontains=search)
+        ).order_by("-date_joined")
     else:
-        users = User.objects.filter(is_staff=False)
+        users = User.objects.all().order_by("-date_joined")
 
     # FIX: ensure profiles exist
     for user in users:
