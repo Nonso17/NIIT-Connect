@@ -101,7 +101,12 @@ def register_view(request):
             username=username, email=email, password=temp_password
         )
 
-        StudentProfile.objects.create(user=user, must_change_password=True)
+        profile, _ = StudentProfile.objects.get_or_create(
+            user=user, defaults={"must_change_password": True}
+        )
+        if not profile.must_change_password:
+            profile.must_change_password = True
+            profile.save()
 
         messages.success(request, f"User created. Temp password: {temp_password}")
 
@@ -233,7 +238,8 @@ def complete_profile(request):
         profile.number = request.POST.get("number")
         profile.program = request.POST.get("program")
         profile.year = request.POST.get("year")
-        profile.profile_picture = request.FILES.get("profile_picture")
+        if request.FILES.get("profile_picture"):
+            profile.profile_picture = request.FILES.get("profile_picture")
 
         profile.profile_completed = True
         profile.save()
