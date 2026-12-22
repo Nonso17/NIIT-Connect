@@ -1,5 +1,5 @@
 {% extends 'base.html' %} {% load static %} {% block title %}Admin Dashboard | NIIT Connect{% endblock %} {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard/admin.css' %}?v=3" />
+<link rel="stylesheet" href="{% static 'css/dashboard/admin.css' %}?v=4" />
 {% endblock %} {% block content %}
 <div class="topbar">
     <div>
@@ -125,15 +125,17 @@
                     </tr>
                     {% for u in recent_users %}
                     <tr>
-                        <td style="display:flex; align-items:center; gap:12px;">
-                            {% if u.studentprofile.profile_picture %}
-                                <img src="{{ u.studentprofile.profile_picture.url }}" style="width:36px; height:36px; border-radius:50%; object-fit:cover;" class="clickable-avatar" data-profile-id="{{ u.id }}">
-                            {% else %}
-                                <img src="{% static 'images/default-avatar.png' %}" style="width:36px; height:36px; border-radius:50%; object-fit:cover;" class="clickable-avatar" data-profile-id="{{ u.id }}">
-                            {% endif %}
-                            <div>
-                                <strong style="color:var(--color-text-main); font-size:14px;">{{ u.first_name }} {{ u.last_name|default:u.username }}</strong><br>
-                                <small style="color:var(--color-text-muted);">{{ u.email }}</small>
+                        <td>
+                            <div class="user-cell">
+                                {% if u.studentprofile.profile_picture %}
+                                    <img src="{{ u.studentprofile.profile_picture.url }}" class="user-cell-avatar clickable-avatar" data-profile-id="{{ u.id }}">
+                                {% else %}
+                                    <img src="{% static 'images/default-avatar.png' %}" class="user-cell-avatar clickable-avatar" data-profile-id="{{ u.id }}">
+                                {% endif %}
+                                <div class="user-cell-meta">
+                                    <strong>{{ u.first_name }} {{ u.last_name|default:u.username }}</strong>
+                                    <small>{{ u.email }}</small>
+                                </div>
                             </div>
                         </td>
                         <td style="text-align: right;"><span class="badge-pill">{{ u.date_joined|date:"M d, Y" }}</span></td>

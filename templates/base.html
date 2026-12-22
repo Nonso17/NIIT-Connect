@@ -5,8 +5,8 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>{% block title %}NIIT Connect{% endblock %}</title>
-        <link rel="stylesheet" href="{% static 'css/global.css' %}?v=7" />
-        <link rel="stylesheet" href="{% static 'css/dashboard/dashboard.css' %}?v=7" />
+        <link rel="stylesheet" href="{% static 'css/global.css' %}?v=8" />
+        <link rel="stylesheet" href="{% static 'css/dashboard/dashboard.css' %}?v=8" />
         {% block extra_css %}{% endblock %}
     </head>
     <body>
@@ -18,9 +18,11 @@
                     <span></span>
                 </div>
             </button>
+            <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
             <aside class="sidebar glass-panel" id="sidebar">
                 <div class="sidebar-brand">
                     <h2 class="name brand-full">NIIT Connect{% if request.user.is_staff %} Admin{% endif %}</h2>
+                    <span class="brand-short" aria-hidden="true">NC</span>
                     <button class="sidebar-handle desktop-toggle-handle" id="sidebarHandle" aria-label="Toggle Sidebar">
                         <svg
                             xmlns="http://www.w3.org/2000/svg"
@@ -217,28 +219,41 @@
             document.addEventListener("DOMContentLoaded", function () {
                 const sidebar = document.getElementById("sidebar");
                 const layout = document.querySelector(".layout-wrapper");
+                const backdrop = document.getElementById("sidebarBackdrop");
 
                 // Target all items sharing our handle utility selector class
                 const handles = document.querySelectorAll(".sidebar-handle");
                 const isMobile = () => window.matchMedia("(max-width: 576px)").matches;
+                const isTablet = () => window.matchMedia("(min-width: 577px) and (max-width: 900px)").matches;
 
                 function setCollapsed(shouldCollapse) {
                     if (shouldCollapse) {
                         sidebar.classList.add("collapsed");
                         layout.classList.add("sidebar-collapsed");
+                        document.body.classList.remove("sidebar-open");
                     } else {
                         sidebar.classList.remove("collapsed");
                         layout.classList.remove("sidebar-collapsed");
+                        if (isMobile()) {
+                            document.body.classList.add("sidebar-open");
+                        }
                     }
                 }
 
                 // 1. Initial State Engine
-                const savedState = localStorage.getItem("sidebarState");
-                if (savedState !== null) {
-                    setCollapsed(savedState === "collapsed");
-                } else {
-                    setCollapsed(isMobile());
+                function applyInitialState() {
+                    if (isMobile()) {
+                        // Always start closed on mobile so drawer doesn't cover content
+                        setCollapsed(true);
+                    } else if (isTablet()) {
+                        setCollapsed(true);
+                    } else {
+                        const savedState = localStorage.getItem("sidebarState");
+                        setCollapsed(savedState === "collapsed");
+                    }
                 }
+
+                applyInitialState();
 
                 // 2. Click Handler - Bind click events globally to all available handles
                 handles.forEach((handle) => {
@@ -246,16 +261,25 @@
                         e.stopPropagation();
                         const willCollapse = !sidebar.classList.contains("collapsed");
                         setCollapsed(willCollapse);
-                        localStorage.setItem("sidebarState", willCollapse ? "collapsed" : "expanded");
+                        if (!isMobile() && !isTablet()) {
+                            localStorage.setItem("sidebarState", willCollapse ? "collapsed" : "expanded");
+                        }
                     });
                 });
 
-                // 3. Document Level Dismiss on Mobile viewports
+                // 3. Backdrop / Document Level Dismiss on Mobile viewports
+                if (backdrop) {
+                    backdrop.addEventListener("click", function () {
+                        if (isMobile()) {
+                            setCollapsed(true);
+                        }
+                    });
+                }
+
                 document.addEventListener("click", function (event) {
                     if (isMobile() && !sidebar.classList.contains("collapsed")) {
                         const clickInsideSidebar = sidebar.contains(event.target);
 
-                        // Check if click hit any of our active handles
                         let clickOnHandle = false;
                         handles.forEach((handle) => {
                             if (handle.contains(event.target)) clickOnHandle = true;
@@ -263,18 +287,19 @@
 
                         if (!clickInsideSidebar && !clickOnHandle) {
                             setCollapsed(true);
-                            localStorage.setItem("sidebarState", "collapsed");
                         }
                     }
                 });
 
                 // 4. Adapt state gracefully on dynamic window resizing
+                let lastWasMobile = isMobile();
                 window.addEventListener("resize", function () {
-                    const currentSavedState = localStorage.getItem("sidebarState");
-                    if (currentSavedState !== null) {
-                        setCollapsed(currentSavedState === "collapsed");
-                    } else {
-                        setCollapsed(isMobile());
+                    const nowMobile = isMobile();
+                    if (nowMobile !== lastWasMobile) {
+                        lastWasMobile = nowMobile;
+                        applyInitialState();
+                    } else if (isTablet()) {
+                        setCollapsed(true);
                     }
                 });
             });
@@ -282,23 +307,23 @@
         
     <!-- Global Profile Modal -->
         <div id="globalProfileModal" class="modal-overlay" onclick="closeGlobalProfile()">
-            <div class="modal-content" onclick="event.stopPropagation()" style="padding: 0; overflow: auto; max-width: 500px; max-height: 80vh;">
-                <div class="modal-header" style="padding: 24px 32px 0 32px;">
+            <div class="modal-content global-profile-modal-content" onclick="event.stopPropagation()">
+                <div class="modal-header">
                     <h3>Student Profile</h3>
                     <button type="button" class="close-modal" onclick="closeGlobalProfile()">&times;</button>
                 </div>
-                <div class="modal-body" style="padding: 24px 32px 32px 32px;">
+                <div class="modal-body">
                     <div class="profile-header">
                         <div class="profile-avatar-wrapper">
-                            <img id="globalProfileAvatar" src="{% static 'images/default-avatar.png' %}" alt="Profile Picture" class="profile-avatar modal-avatar" style="width: 90px; height: 90px;" />
+                            <img id="globalProfileAvatar" src="{% static 'images/default-avatar.png' %}" alt="Profile Picture" class="profile-avatar modal-avatar global-profile-avatar" />
                         </div>
                         <div class="profile-title">
-                            <h1 id="globalProfileName" class="user-name" style="font-size: 24px; margin-bottom: 4px;">Loading...</h1>
-                            <p id="globalProfileEmail" class="user-email" style="font-size: 14px;">Loading...</p>
+                            <h1 id="globalProfileName" class="user-name global-profile-name">Loading...</h1>
+                            <p id="globalProfileEmail" class="user-email global-profile-email">Loading...</p>
                         </div>
                     </div>
 
-                    <div class="profile-details-grid" style="margin-top: 24px;">
+                    <div class="profile-details-grid">
                         <div class="detail-card">
                             <div class="detail-label">Phone Number</div>
                             <div id="globalProfileNumber" class="detail-value">Loading...</div>
@@ -318,10 +343,10 @@
                     </div>
 
                     <!-- Recent Posts in Modal -->
-                    <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-border-light);">
-                        <h4 style="font-size: 16px; font-weight: 700; color: var(--color-primary-blue-dark); margin-bottom: 12px;">Recent Posts</h4>
-                        <div id="globalProfilePosts" style="max-height: 300px; overflow-y: auto;">
-                            <p style="color: var(--color-text-muted); font-size: 14px;">Loading...</p>
+                    <div class="global-profile-posts-section">
+                        <h4>Recent Posts</h4>
+                        <div id="globalProfilePosts" class="global-profile-posts-list">
+                            <p class="empty-modal-posts">Loading...</p>
                         </div>
                     </div>
                 </div>
@@ -353,27 +378,45 @@
                             avatarImg.src = "{% static 'images/default-avatar.png' %}";
                         }
 
-                        // Render posts
+                        // Render posts safely
                         const postsContainer = document.getElementById('globalProfilePosts');
+                        postsContainer.innerHTML = '';
                         if (data.posts && data.posts.length > 0) {
-                            let postsHtml = '';
                             data.posts.forEach(function(post) {
-                                postsHtml += '<div style="background: rgba(255,255,255,0.6); border: 1px solid var(--color-border-light); border-radius: 12px; padding: 14px; margin-bottom: 10px;">';
+                                const item = document.createElement('div');
+                                item.className = 'global-profile-post-item';
+
                                 if (post.content) {
-                                    postsHtml += '<p style="font-size: 14px; line-height: 1.5; margin: 0 0 8px 0; color: var(--color-text-main);">' + post.content + '</p>';
+                                    const p = document.createElement('p');
+                                    p.textContent = post.content;
+                                    item.appendChild(p);
                                 }
                                 if (post.image) {
-                                    postsHtml += '<img src="' + post.image + '" style="max-width: 100%; border-radius: 6px; margin-bottom: 8px;" />';
+                                    const img = document.createElement('img');
+                                    img.src = post.image;
+                                    img.alt = 'Post image';
+                                    item.appendChild(img);
                                 }
                                 if (post.link) {
-                                    postsHtml += '<a href="' + post.link + '" target="_blank" style="color: #3b82f6; font-size: 13px; word-break: break-all;">' + post.link + '</a>';
+                                    const a = document.createElement('a');
+                                    a.href = post.link;
+                                    a.target = '_blank';
+                                    a.rel = 'noopener noreferrer';
+                                    a.textContent = post.link;
+                                    item.appendChild(a);
                                 }
-                                postsHtml += '<div style="font-size: 11px; color: var(--color-text-muted); margin-top: 6px;">' + post.created_at + '</div>';
-                                postsHtml += '</div>';
+                                const dateDiv = document.createElement('div');
+                                dateDiv.className = 'global-profile-post-date';
+                                dateDiv.textContent = post.created_at;
+                                item.appendChild(dateDiv);
+
+                                postsContainer.appendChild(item);
                             });
-                            postsContainer.innerHTML = postsHtml;
                         } else {
-                            postsContainer.innerHTML = '<p style="color: var(--color-text-muted); font-size: 14px; text-align: center; padding: 20px 0;">No posts yet.</p>';
+                            const emptyP = document.createElement('p');
+                            emptyP.className = 'empty-modal-posts';
+                            emptyP.textContent = 'No posts yet.';
+                            postsContainer.appendChild(emptyP);
                         }
                     })
                     .catch(error => {

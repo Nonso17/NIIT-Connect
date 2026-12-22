@@ -2,6 +2,7 @@
 
 .profile-panel {
     padding: 32px;
+    width: 100%;
     max-width: 900px;
     margin: 0 auto;
     border-radius: 20px;
@@ -45,6 +46,7 @@
     margin: 0;
     color: var(--color-text-muted);
     font-size: 16px;
+    word-break: break-word;
 }
 
 .profile-actions {
@@ -119,12 +121,26 @@
 }
 
 .modal-avatar {
-    width: 50px;
-    height: 50px;
+    width: 90px;
+    height: 90px;
     margin: 0 auto;
 }
 
 @media (max-width: 576px) {
+    .profile-panel {
+        padding: 20px 16px;
+        border-radius: 16px;
+    }
+
+    .profile-avatar {
+        width: 104px;
+        height: 104px;
+    }
+
+    .user-name {
+        font-size: 24px;
+    }
+
     .form-grid {
         grid-template-columns: 1fr;
     }

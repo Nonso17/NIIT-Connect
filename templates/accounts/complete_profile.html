@@ -6,21 +6,20 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Complete Profile</title>
-    <link rel="stylesheet" href="{% static 'css/accounts/complete_profile.css' %}" />
+    <title>Complete Profile | NIIT Connect</title>
+    <link rel="stylesheet" href="{% static 'css/global.css' %}?v=8" />
+    <link rel="stylesheet" href="{% static 'css/accounts/complete_profile.css' %}?v=2" />
 </head>
 
 <body>
-    {% if messages %} {% for message in messages %}
-
-    <div class="message {{ message.tags }}">{{ message }}</div>
-
-    {% endfor %} {% endif %}
-
     <div class="profile-container">
         <h2>Complete Your Profile</h2>
 
         <p>Please complete your information before continuing.</p>
+
+        {% if messages %} {% for message in messages %}
+        <div class="message {{ message.tags }}">{{ message }}</div>
+        {% endfor %} {% endif %}
 
         <form method="POST" enctype="multipart/form-data">
             {% csrf_token %}

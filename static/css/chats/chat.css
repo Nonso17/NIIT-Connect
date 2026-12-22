@@ -1,12 +1,14 @@
 .chat-wrapper {
     display: flex;
     flex-direction: column;
-    height: calc(100vh - 140px); /* Fill available space minus padding */
-    max-height: 800px;
-    width: 95%;
-    max-width: 1200px;
+    height: calc(100vh - 96px);
+    height: calc(100dvh - 96px);
+    max-height: 820px;
+    width: 100%;
+    max-width: 960px;
     margin: 0 auto;
     padding: 0;
+    border-radius: 20px;
     overflow: hidden;
     position: relative;
 }
@@ -108,7 +110,7 @@
 }
 
 .message-bubble {
-    max-width: 70%;
+    max-width: 72%;
     padding: 12px 16px;
     border-radius: 18px;
     position: relative;
@@ -117,15 +119,22 @@
 .message-bubble p {
     margin: 0 0 4px 0;
     font-size: 15px;
-    line-height: 1.4;
+    line-height: 1.45;
     word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.message-meta {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
 }
 
 .message-time {
-    display: block;
+    display: inline-block;
     font-size: 11px;
-    text-align: right;
-    opacity: 0.7;
+    opacity: 0.75;
 }
 
 .sent-bubble {
@@ -162,9 +171,10 @@
 
 .chat-form {
     display: flex;
-    gap: 12px;
+    align-items: center;
+    gap: 8px;
     background: white;
-    padding: 8px;
+    padding: 6px 8px;
     border-radius: 24px;
     border: 1px solid var(--color-border);
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
@@ -172,9 +182,10 @@
 
 .message-input {
     flex: 1;
+    min-width: 0;
     border: none;
     background: transparent;
-    padding: 8px 16px;
+    padding: 8px 12px;
     font-size: 15px;
     color: var(--color-text-main);
     outline: none;
@@ -186,6 +197,7 @@
     justify-content: center;
     width: 40px;
     height: 40px;
+    flex-shrink: 0;
     border-radius: 50%;
     background: var(--color-primary-blue);
     color: white;
@@ -199,20 +211,18 @@
     box-shadow: 0 4px 12px rgba(0, 118, 255, 0.3);
 }
 
-@media (max-width: 768px) {
-    .chat-wrapper {
-        height: calc(100vh - 100px);
-        border-radius: 0;
-    }
+.edited-label {
+    font-size: 11px;
+    font-style: italic;
+    opacity: 0.8;
 }
 
+.sent-bubble .edited-label {
+    color: rgba(255, 255, 255, 0.85);
+}
 
-.edited-label {
-    font-size: 12px;
-    /* color: var(--color-text-muted); */
-   color: rgb(0, 0, 0);
-    margin-left: 6px;
-    font-style: italic;
+.received-bubble .edited-label {
+    color: var(--color-text-muted);
 }
 
 /* Message Actions (Edit / Delete) */
@@ -224,10 +234,10 @@
     gap: 4px;
     opacity: 0;
     transition: opacity 0.2s ease;
-    background: rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.95);
     padding: 4px;
     border-radius: 8px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .sent-bubble .message-actions {
@@ -240,8 +250,60 @@
     margin-left: 8px;
 }
 
-.message-row:hover .message-actions {
+.message-row:hover .message-actions,
+.message-row:focus-within .message-actions {
     opacity: 1;
+}
+
+@media (max-width: 768px) {
+    .chat-wrapper {
+        height: calc(100vh - 104px);
+        height: calc(100dvh - 104px);
+        max-height: none;
+        border-radius: 16px;
+    }
+
+    .chat-header {
+        padding: 12px 16px;
+    }
+
+    .chat-messages {
+        padding: 16px;
+        gap: 12px;
+    }
+
+    .message-bubble {
+        max-width: 85%;
+        padding: 10px 14px;
+    }
+
+    .chat-input-area {
+        padding: 10px 12px;
+    }
+}
+
+@media (max-width: 576px), (hover: none) {
+    .sent-bubble .message-actions {
+        position: static;
+        transform: none;
+        opacity: 1;
+        margin: 6px 0 0 0;
+        padding: 2px 4px;
+        justify-content: flex-end;
+        background: rgba(255, 255, 255, 0.18);
+        box-shadow: none;
+    }
+
+    .sent-bubble .action-icon-btn {
+        color: rgba(255, 255, 255, 0.9);
+        width: 26px;
+        height: 26px;
+    }
+
+    .sent-bubble .action-icon-btn:hover {
+        background: rgba(255, 255, 255, 0.25);
+        color: #fff;
+    }
 }
 
 .action-icon-btn {

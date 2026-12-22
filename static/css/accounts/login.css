@@ -9,7 +9,8 @@ body {
     /* Dynamic background */
     background: linear-gradient(135deg, var(--color-primary-blue-light) 0%, var(--color-background) 100%);
     position: relative;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
 /* Add abstract shapes to the background to enhance glass effect */

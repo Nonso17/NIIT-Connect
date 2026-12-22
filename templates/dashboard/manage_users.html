@@ -1,15 +1,15 @@
 {% extends 'base.html' %} {% load static %} {% block title %}Manage Users | NIIT Connect{% endblock %} {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard/manage_users.css' %}?v=5" />
-<link rel="stylesheet" href="{% static 'css/accounts/profile.css' %}" />
+<link rel="stylesheet" href="{% static 'css/dashboard/manage_users.css' %}?v=6" />
+<link rel="stylesheet" href="{% static 'css/accounts/profile.css' %}?v=9" />
 {% endblock %} {% block content %}
-<div style="padding: 32px; border-radius: 20px; overflow-x: auto; max-width: 900px">
+<div class="glass-panel manage-users-panel">
     {% if messages %} {% for message in messages %}
     <div class="message {{ message.tags }}">{{ message }}</div>
     {% endfor %} {% endif %}
 
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px">
-        <h2 class="title" style="margin: 0; color: var(--color-primary-blue-dark); font-size: 24px; font-weight: 700; letter-spacing: -0.5px">Manage Users</h2>
-        <button onclick="openAddUserModal()" class="btn-primary" style="padding: 10px 16px; font-size: 14px; border: none; cursor: pointer">
+    <div class="manage-users-header">
+        <h2 class="title manage-users-title">Manage Users</h2>
+        <button onclick="openAddUserModal()" class="btn-primary add-user-btn">
             <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="16"
@@ -51,6 +51,7 @@
         <button type="submit" class="btn-primary">Search</button>
     </form>
 
+    <div class="table-responsive">
     <table class="modern-table">
         <tr>
             <th>Date Joined</th>
@@ -141,6 +142,7 @@
         </tr>
         {% endfor %}
     </table>
+    </div>
 </div>
 
     <!-- Add User Modal Overlay -->
