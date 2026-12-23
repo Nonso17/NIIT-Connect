@@ -44,7 +44,7 @@
                     </div>
                     {% if item.last_message %}
                         <p class="inbox-subtext {% if item.unread_count %}unread{% endif %}">
-                            {% if item.last_message.sender == request.user %}You: {% endif %}{{ item.last_message.content }}
+                            {% if item.last_message.sender == request.user %}You: {% endif %}{% if item.last_message.message_type == "voice" %}Voice message{% else %}{{ item.last_message.content }}{% endif %}
                         </p>
                     {% else %}
                         <p class="inbox-subtext">Tap to start a conversation</p>

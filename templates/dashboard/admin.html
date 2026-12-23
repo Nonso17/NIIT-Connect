@@ -218,7 +218,7 @@
                         </div>
                         <div class="admin-conv-bottom">
                             <span class="admin-conv-preview">
-                                {% if conv.last_message.sender == request.user %}You: {% endif %}{{ conv.last_message.content|truncatechars:42 }}
+                                {% if conv.last_message.sender == request.user %}You: {% endif %}{% if conv.last_message.message_type == "voice" %}Voice message{% else %}{{ conv.last_message.content|truncatechars:42 }}{% endif %}
                             </span>
                             {% if conv.unread_count %}
                                 <span class="unread-pill">{{ conv.unread_count }}</span>

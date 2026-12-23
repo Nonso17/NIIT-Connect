@@ -1,12 +1,52 @@
+import mimetypes
+import os
+
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db.models import Q
-from django.http import HttpResponseBadRequest, JsonResponse
+from django.http import (
+    Http404,
+    HttpResponse,
+    HttpResponseBadRequest,
+    HttpResponseForbidden,
+    JsonResponse,
+)
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import Message
+
+MAX_VOICE_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+
+ALLOWED_AUDIO_MIME_TYPES = {
+    "audio/webm",
+    "video/webm",
+    "audio/ogg",
+    "application/ogg",
+    "audio/mp4",
+    "audio/m4a",
+    "audio/x-m4a",
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/wave",
+    "audio/aac",
+    "audio/opus",
+}
+
+ALLOWED_AUDIO_EXTENSIONS = {
+    ".webm",
+    ".ogg",
+    ".opus",
+    ".mp4",
+    ".m4a",
+    ".mp3",
+    ".wav",
+    ".aac",
+}
 
 
 def _get_display_name(user):
@@ -28,6 +68,47 @@ def _get_avatar_url(user):
 
 def _conversation_filter(user_a, user_b):
     return Q(sender=user_a, receiver=user_b) | Q(sender=user_b, receiver=user_a)
+
+
+def _serialize_message(m):
+    return {
+        "id": m.id,
+        "sender": m.sender.username,
+        "sender_name": _get_display_name(m.sender),
+        "sender_avatar": _get_avatar_url(m.sender),
+        "content": m.content or "",
+        "message_type": m.message_type,
+        "audio_url": reverse("voice_message_audio", args=[m.id]) if m.audio else None,
+        "audio_duration": m.audio_duration,
+        "time": m.timestamp.strftime("%H:%M"),
+        "edited": m.edited,
+        "is_read": m.is_read,
+    }
+
+
+def _validate_audio_upload(uploaded_file):
+    if not uploaded_file:
+        return "No audio file provided."
+
+    if uploaded_file.size == 0:
+        return "Uploaded audio file is empty."
+
+    if uploaded_file.size > MAX_VOICE_FILE_SIZE:
+        return "Audio file is too large (maximum size is 10 MB)."
+
+    raw_ct = (getattr(uploaded_file, "content_type", "") or "").split(";")[0].strip().lower()
+    _, ext = os.path.splitext((uploaded_file.name or "").lower())
+
+    if raw_ct and raw_ct not in ALLOWED_AUDIO_MIME_TYPES:
+        return f"Unsupported audio format: {raw_ct}."
+
+    if ext and ext not in ALLOWED_AUDIO_EXTENSIONS:
+        return f"Unsupported audio file extension: {ext}."
+
+    if not raw_ct and not ext:
+        return "Could not determine audio file format."
+
+    return None
 
 
 def build_inbox_conversations(current_user, only_exchanged=False):
@@ -94,23 +175,10 @@ def chat_room(request, user_id):
                 sender=request.user,
                 receiver=other_user,
                 content=content,
+                message_type=Message.MESSAGE_TYPE_TEXT,
             )
             if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                return JsonResponse(
-                    {
-                        "success": True,
-                        "message": {
-                            "id": msg.id,
-                            "sender": msg.sender.username,
-                            "sender_name": _get_display_name(msg.sender),
-                            "sender_avatar": _get_avatar_url(msg.sender),
-                            "content": msg.content,
-                            "time": msg.timestamp.strftime("%H:%M"),
-                            "edited": msg.edited,
-                            "is_read": msg.is_read,
-                        },
-                    }
-                )
+                return JsonResponse({"success": True, "message": _serialize_message(msg)})
 
         return redirect("chat_room", user_id=other_user.id)
 
@@ -143,6 +211,78 @@ def chat_room(request, user_id):
 
 
 # ----------------------------
+# SEND VOICE MESSAGE
+# ----------------------------
+@login_required
+@require_POST
+def send_voice_message(request, user_id):
+    other_user = get_object_or_404(
+        User.objects.select_related("studentprofile"),
+        id=user_id,
+    )
+
+    if other_user == request.user:
+        return JsonResponse(
+            {"success": False, "error": "You cannot send a voice message to yourself."},
+            status=400,
+        )
+
+    audio_file = request.FILES.get("audio")
+    validation_error = _validate_audio_upload(audio_file)
+    if validation_error:
+        return JsonResponse({"success": False, "error": validation_error}, status=400)
+
+    duration = None
+    raw_duration = request.POST.get("duration")
+    if raw_duration is not None and str(raw_duration).strip() != "":
+        try:
+            parsed = int(float(raw_duration))
+            if parsed >= 0:
+                duration = parsed
+        except (ValueError, TypeError):
+            duration = None
+
+    msg = Message.objects.create(
+        sender=request.user,
+        receiver=other_user,
+        content="",
+        message_type=Message.MESSAGE_TYPE_VOICE,
+        audio=audio_file,
+        audio_duration=duration,
+    )
+
+    return JsonResponse({"success": True, "message": _serialize_message(msg)}, status=201)
+
+
+# ----------------------------
+# STREAM VOICE MESSAGE AUDIO (PARTICIPANTS ONLY)
+# ----------------------------
+@login_required
+def voice_message_audio(request, message_id):
+    message = get_object_or_404(Message, id=message_id, is_deleted=False)
+
+    if request.user not in (message.sender, message.receiver):
+        return HttpResponseForbidden("You do not have permission to access this voice message.")
+
+    if not message.audio or not message.audio.name:
+        raise Http404("Voice message audio not found.")
+
+    guessed_type, _ = mimetypes.guess_type(message.audio.name)
+    content_type = guessed_type or "audio/webm"
+
+    try:
+        with message.audio.open("rb") as audio_handle:
+            audio_bytes = audio_handle.read()
+    except FileNotFoundError:
+        raise Http404("Voice message audio file not found.")
+
+    response = HttpResponse(audio_bytes, content_type=content_type)
+    response["Content-Length"] = len(audio_bytes)
+    response["Accept-Ranges"] = "bytes"
+    return response
+
+
+# ----------------------------
 # DELETE MESSAGE (ONLY OWNER)
 # ----------------------------
 @login_required
@@ -159,7 +299,7 @@ def delete_message(request, message_id):
 
 
 # ----------------------------
-# EDIT MESSAGE (ONLY OWNER)
+# EDIT MESSAGE (ONLY OWNER, TEXT ONLY)
 # ----------------------------
 @login_required
 @require_POST
@@ -168,6 +308,9 @@ def edit_message(request, message_id):
 
     if message.sender != request.user:
         return JsonResponse({"error": "Not allowed"}, status=403)
+
+    if message.message_type == Message.MESSAGE_TYPE_VOICE:
+        return JsonResponse({"error": "Voice messages cannot be edited"}, status=400)
 
     new_content = (request.POST.get("content") or "").strip()
     if not new_content:
@@ -231,18 +374,6 @@ def fetch_messages(request, user_id):
         .order_by("timestamp")
     )
 
-    data = [
-        {
-            "id": m.id,
-            "sender": m.sender.username,
-            "sender_name": _get_display_name(m.sender),
-            "sender_avatar": _get_avatar_url(m.sender),
-            "content": m.content,
-            "time": m.timestamp.strftime("%H:%M"),
-            "edited": m.edited,
-            "is_read": m.is_read,
-        }
-        for m in messages
-    ]
+    data = [_serialize_message(m) for m in messages]
 
     return JsonResponse(data, safe=False)

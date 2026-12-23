@@ -1,4 +1,7 @@
+import tempfile
+
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -151,3 +154,137 @@ class AdminAndStudentMessagingTests(TestCase):
         del_resp = self.client.post(reverse("delete_message", args=[msg.id]))
         self.assertEqual(del_resp.status_code, 200)
         self.assertFalse(Message.objects.filter(id=msg.id).exists())
+
+
+@override_settings(
+    STORAGES={
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
+)
+class VoiceMessagingTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="v_admin",
+            email="v_admin@niit.edu",
+            first_name="Admin",
+            last_name="Voice",
+            password="Password123!",
+            is_staff=True,
+        )
+        self.student = User.objects.create_user(
+            username="v_student",
+            email="v_student@niit.edu",
+            first_name="Student",
+            last_name="Voice",
+            password="Password123!",
+        )
+        self.outsider = User.objects.create_user(
+            username="v_outsider",
+            email="v_outsider@niit.edu",
+            first_name="Outsider",
+            last_name="User",
+            password="Password123!",
+        )
+
+    def test_send_stream_and_delete_voice_message(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                self.client.login(username="v_student", password="Password123!")
+                audio = SimpleUploadedFile(
+                    "voice-note.webm",
+                    b"OggS\x00\x02dummy-webm-audio-bytes",
+                    content_type="audio/webm",
+                )
+                resp = self.client.post(
+                    reverse("send_voice_message", args=[self.admin.id]),
+                    {"audio": audio, "duration": "7"},
+                )
+                self.assertEqual(resp.status_code, 201)
+                payload = resp.json()
+                self.assertTrue(payload["success"])
+                self.assertEqual(payload["message"]["message_type"], "voice")
+                self.assertEqual(payload["message"]["audio_duration"], 7)
+
+                msg_id = payload["message"]["id"]
+                msg = Message.objects.get(id=msg_id)
+                audio_name = msg.audio.name
+                storage = msg.audio.storage
+                self.assertTrue(storage.exists(audio_name))
+
+                # Outsider gets 403 Forbidden when trying to access audio
+                audio_url = reverse("voice_message_audio", args=[msg_id])
+                self.client.login(username="v_outsider", password="Password123!")
+                self.assertEqual(self.client.get(audio_url).status_code, 403)
+
+                # Recipient (admin) sees voice message in fetch_messages and can stream audio
+                self.client.login(username="v_admin", password="Password123!")
+                fetch_resp = self.client.get(
+                    reverse("fetch_messages", args=[self.student.id])
+                )
+                self.assertEqual(fetch_resp.status_code, 200)
+                self.assertEqual(fetch_resp.json()[0]["message_type"], "voice")
+                self.assertEqual(fetch_resp.json()[0]["audio_url"], audio_url)
+
+                admin_audio_resp = self.client.get(audio_url)
+                self.assertEqual(admin_audio_resp.status_code, 200)
+                self.assertEqual(
+                    admin_audio_resp.content, b"OggS\x00\x02dummy-webm-audio-bytes"
+                )
+
+                # Sender can stream audio, cannot edit voice message, can delete it (cleans up storage)
+                self.client.login(username="v_student", password="Password123!")
+                sender_audio_resp = self.client.get(audio_url)
+                self.assertEqual(sender_audio_resp.status_code, 200)
+
+                self.assertEqual(
+                    self.client.post(
+                        reverse("edit_message", args=[msg_id]), {"content": "x"}
+                    ).status_code,
+                    400,
+                )
+                self.assertEqual(
+                    self.client.post(
+                        reverse("delete_message", args=[msg_id])
+                    ).status_code,
+                    200,
+                )
+                self.assertFalse(Message.objects.filter(id=msg_id).exists())
+                self.assertFalse(storage.exists(audio_name))
+
+    def test_voice_upload_validation(self):
+        self.client.login(username="v_admin", password="Password123!")
+        url = reverse("send_voice_message", args=[self.student.id])
+
+        # Missing file
+        self.assertEqual(self.client.post(url, {}).status_code, 400)
+
+        # Invalid format
+        bad_file = SimpleUploadedFile(
+            "notes.txt", b"hello", content_type="text/plain"
+        )
+        self.assertEqual(self.client.post(url, {"audio": bad_file}).status_code, 400)
+
+        # Empty audio
+        empty_file = SimpleUploadedFile(
+            "empty.webm", b"", content_type="audio/webm"
+        )
+        self.assertEqual(self.client.post(url, {"audio": empty_file}).status_code, 400)
+
+        # Oversized audio (> 10 MB)
+        big_file = SimpleUploadedFile(
+            "big.webm", b"a" * (10 * 1024 * 1024 + 1), content_type="audio/webm"
+        )
+        self.assertEqual(self.client.post(url, {"audio": big_file}).status_code, 400)
+
+    def test_chat_room_renders_voice_recorder_ui(self):
+        self.client.login(username="v_student", password="Password123!")
+        resp = self.client.get(reverse("chat_room", args=[self.admin.id]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "voiceRecordBtn")
+        self.assertContains(resp, "voiceRecordingBar")
+        self.assertContains(resp, "voicePreviewBar")
