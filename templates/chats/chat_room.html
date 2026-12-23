@@ -634,8 +634,13 @@ document.getElementById("chatTextForm").addEventListener("submit", function(e) {
         progressWrap.style.display = "flex";
 
         const formData = new FormData();
-        const ext = extensionForMime(recordedMimeType);
-        formData.append("audio", recordedBlob, `voice-message.${ext}`);
+        const baseMime = (recordedMimeType || "audio/webm").split(";")[0].trim().toLowerCase();
+        const cleanMime = baseMime === "video/webm" ? "audio/webm" : baseMime;
+        const uploadBlob = recordedBlob.type === cleanMime
+            ? recordedBlob
+            : new Blob([recordedBlob], { type: cleanMime });
+        const ext = extensionForMime(cleanMime);
+        formData.append("audio", uploadBlob, `voice-message.${ext}`);
         formData.append("duration", String(recordedDurationSecs));
 
         const xhr = new XMLHttpRequest();

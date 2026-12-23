@@ -1,3 +1,4 @@
+import logging
 import mimetypes
 import os
 
@@ -17,6 +18,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import Message
+
+logger = logging.getLogger(__name__)
 
 MAX_VOICE_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
@@ -47,6 +50,21 @@ ALLOWED_AUDIO_EXTENSIONS = {
     ".wav",
     ".aac",
 }
+
+AUDIO_MIME_ALIASES = {
+    "video/webm": "audio/webm",
+    "audio/opus": "audio/ogg",
+    "application/ogg": "audio/ogg",
+    "audio/mp3": "audio/mpeg",
+    "audio/m4a": "audio/x-m4a",
+    "audio/x-wav": "audio/wav",
+    "audio/wave": "audio/wav",
+}
+
+
+def _normalize_audio_content_type(raw_content_type):
+    base = (raw_content_type or "").split(";")[0].strip().lower()
+    return AUDIO_MIME_ALIASES.get(base, base)
 
 
 def _get_display_name(user):
@@ -232,6 +250,11 @@ def send_voice_message(request, user_id):
     if validation_error:
         return JsonResponse({"success": False, "error": validation_error}, status=400)
 
+    # Normalize MIME type (e.g. strip ';codecs=opus') so cloud storage accepts it
+    normalized_ct = _normalize_audio_content_type(getattr(audio_file, "content_type", ""))
+    if normalized_ct:
+        audio_file.content_type = normalized_ct
+
     duration = None
     raw_duration = request.POST.get("duration")
     if raw_duration is not None and str(raw_duration).strip() != "":
@@ -242,14 +265,21 @@ def send_voice_message(request, user_id):
         except (ValueError, TypeError):
             duration = None
 
-    msg = Message.objects.create(
-        sender=request.user,
-        receiver=other_user,
-        content="",
-        message_type=Message.MESSAGE_TYPE_VOICE,
-        audio=audio_file,
-        audio_duration=duration,
-    )
+    try:
+        msg = Message.objects.create(
+            sender=request.user,
+            receiver=other_user,
+            content="",
+            message_type=Message.MESSAGE_TYPE_VOICE,
+            audio=audio_file,
+            audio_duration=duration,
+        )
+    except Exception:
+        logger.exception("Failed to save voice message for sender=%s receiver=%s", request.user.id, other_user.id)
+        return JsonResponse(
+            {"success": False, "error": "Failed to store voice message audio. Please try again."},
+            status=500,
+        )
 
     return JsonResponse({"success": True, "message": _serialize_message(msg)}, status=201)
 

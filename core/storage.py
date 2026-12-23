@@ -82,7 +82,18 @@ class SupabaseStorage(Storage):
     def _guess_content_type(self, name: str, content: File) -> str:
         ct = getattr(content, "content_type", None)
         if ct:
-            return ct
+            ct = ct.split(";")[0].strip().lower()
+            audio_aliases = {
+                "audio/mp3": "audio/mpeg",
+                "audio/m4a": "audio/x-m4a",
+                "audio/x-wav": "audio/wav",
+                "audio/wave": "audio/wav",
+                "audio/opus": "audio/ogg",
+                "application/ogg": "audio/ogg",
+            }
+            if _normalize_path(name).startswith("voice_messages/") and ct == "video/webm":
+                return "audio/webm"
+            return audio_aliases.get(ct, ct)
         guessed, _ = mimetypes.guess_type(name)
         return guessed or "application/octet-stream"
 
