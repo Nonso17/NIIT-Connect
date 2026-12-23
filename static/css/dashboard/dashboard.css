@@ -300,6 +300,33 @@ body::after {
     color: var(--color-primary-blue);
 }
 
+.nav-unread-badge {
+    margin-left: auto;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 99px;
+    background: var(--color-primary-blue);
+    color: var(--color-white);
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+.sidebar.collapsed .nav-unread-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    margin-left: 0;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+}
+
 .logout-item {
     margin-top: 8px;
     padding-top: 8px;

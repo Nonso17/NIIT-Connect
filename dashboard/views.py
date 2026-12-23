@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.http import JsonResponse, HttpResponseForbidden
 from accounts.models import StudentProfile
 from chats.models import Message
+from chats.views import build_inbox_conversations
 from posts.models import Post
 import random
 import string
@@ -60,6 +61,9 @@ def admin_panel(request):
     recent_posts = Post.objects.select_related(
         "user", "user__studentprofile"
     ).order_by("-created_at")[:10]
+    recent_conversations = build_inbox_conversations(
+        request.user, only_exchanged=True
+    )[:5]
 
     context = {
         "total_users": total_users,
@@ -72,6 +76,7 @@ def admin_panel(request):
         "recent_users": recent_users,
         "programs_breakdown": programs_breakdown,
         "recent_posts": recent_posts,
+        "recent_conversations": recent_conversations,
     }
 
     return render(request, "dashboard/admin.html", context)

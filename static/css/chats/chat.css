@@ -98,7 +98,34 @@
 
 .message-row {
     display: flex;
+    align-items: flex-end;
+    gap: 8px;
     width: 100%;
+}
+
+.message-sender-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.message-sender-name {
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 3px;
+    opacity: 0.85;
+}
+
+.chat-role-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--color-primary-blue-light);
+    color: var(--color-primary-blue-dark);
 }
 
 .sent-row {

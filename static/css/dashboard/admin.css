@@ -406,6 +406,95 @@
     overflow-wrap: anywhere;
 }
 
+/* Admin Dashboard Messages Section */
+.unread-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 99px;
+    background: var(--color-primary-blue);
+    color: var(--color-white);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.admin-conversations-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.admin-conv-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid var(--color-border-light);
+    text-decoration: none;
+    color: inherit;
+    transition: background var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.admin-conv-item:hover {
+    background: var(--color-white);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+}
+
+.admin-conv-item.has-unread {
+    border-color: rgba(59, 130, 246, 0.3);
+    background: rgba(239, 246, 255, 0.75);
+}
+
+.admin-conv-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.admin-conv-top,
+.admin-conv-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.admin-conv-top strong {
+    font-size: 14px;
+    color: var(--color-text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-conv-top small {
+    font-size: 11px;
+    color: var(--color-text-muted);
+    flex-shrink: 0;
+}
+
+.admin-conv-preview {
+    font-size: 12px;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-conv-item.has-unread .admin-conv-preview {
+    font-weight: 600;
+    color: var(--color-text-main);
+}
+
 @media (max-width: 992px) {
     .dashboard-grid {
         grid-template-columns: 1fr;
