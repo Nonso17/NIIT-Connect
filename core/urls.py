@@ -38,6 +38,12 @@ urlpatterns = [
     path("admin-panel/", dashboard_views.admin_panel, name="admin_panel"),
     path("admin-panel/register/", account_views.register_view, name="register_user"),
     path("admin-panel/manage/", dashboard_views.manage_users, name="manage_users"),
+    path("admin-panel/posts/", dashboard_views.manage_posts, name="manage_posts"),
+    path(
+        "admin-panel/posts/delete/<int:post_id>/",
+        dashboard_views.admin_delete_post,
+        name="admin_delete_post",
+    ),
     path("__reload__/", include("django_browser_reload.urls")),
 ]
 

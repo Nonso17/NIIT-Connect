@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Manage Posts | NIIT Connect{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard/admin.css' %}?v=5" />
+<link rel="stylesheet" href="{% static 'css/dashboard/manage_users.css' %}?v=6" />
+{% endblock %}
+
+{% block content %}
+<div class="glass-panel manage-users-panel">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="message {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="manage-users-header">
+        <div>
+            <h2 class="title manage-users-title">Manage Posts</h2>
+            <p class="welcome-text" style="margin-top: 4px;">
+                Total posts: <strong id="totalPostsCount">{{ total_posts }}</strong>
+            </p>
+        </div>
+        <a href="{% url 'admin_panel' %}" class="btn-secondary" style="text-decoration: none;">Back to Overview</a>
+    </div>
+
+    <form method="GET" class="search-form">
+        <div class="search-input-wrapper">
+            <svg
+                class="search-icon"
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+            >
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" name="search" placeholder="Search posts by content or author..." value="{{ request.GET.search }}" />
+        </div>
+        <button type="submit" class="btn-primary">Search</button>
+    </form>
+
+    <div class="feed-list" id="adminPostsList">
+        {% for post in posts %}
+        <div class="admin-post-card" data-admin-post-id="{{ post.id }}">
+            <div class="feed-header">
+                <div class="feed-header-user">
+                    {% if post.user.studentprofile.profile_picture %}
+                        <img src="{{ post.user.studentprofile.profile_picture.url }}" class="feed-avatar clickable-avatar" data-profile-id="{{ post.user.id }}" />
+                    {% else %}
+                        <img src="{% static 'images/default-avatar.png' %}" class="feed-avatar clickable-avatar" data-profile-id="{{ post.user.id }}" />
+                    {% endif %}
+                    <div class="feed-meta">
+                        <strong style="color: var(--color-text-main);">{{ post.user.first_name }} {{ post.user.last_name|default:post.user.username }}</strong>
+                        <small style="color: var(--color-text-muted);">{{ post.user.email|default:post.user.username }} · {{ post.created_at|timesince }} ago</small>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    class="btn-danger-outline admin-delete-post-btn"
+                    data-post-id="{{ post.id }}"
+                    data-post-author="{{ post.user.first_name }} {{ post.user.last_name|default:post.user.username }}"
+                    data-post-preview="{{ post.content|default:'Media/Link post'|truncatewords:20 }}"
+                    aria-label="Delete post"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                    Delete
+                </button>
+            </div>
+
+            {% if post.content %}
+            <div class="feed-content">{{ post.content }}</div>
+            {% endif %}
+
+            {% if post.image %}
+            <div class="admin-post-image">
+                <img src="{{ post.image.url }}" alt="Post attachment" />
+            </div>
+            {% endif %}
+
+            {% if post.link %}
+            <div class="admin-post-link">
+                <a href="{{ post.link }}" target="_blank" rel="noopener noreferrer">{{ post.link }}</a>
+            </div>
+            {% endif %}
+        </div>
+        {% empty %}
+        <div class="feed-item admin-posts-empty" style="text-align: center; padding: 32px 0; color: var(--color-text-muted);">
+            No posts found.
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% include 'dashboard/_admin_delete_post_modal.html' %}
+{% endblock %}

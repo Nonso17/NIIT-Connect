@@ -1,5 +1,5 @@
 {% extends 'base.html' %} {% load static %} {% block title %}Admin Dashboard | NIIT Connect{% endblock %} {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard/admin.css' %}?v=4" />
+<link rel="stylesheet" href="{% static 'css/dashboard/admin.css' %}?v=5" />
 {% endblock %} {% block content %}
 <div class="topbar">
     <div>
@@ -86,7 +86,7 @@
         </div>
         <div class="card-info">
             <h3>Total Posts</h3>
-            <p>{{ total_posts }}</p>
+            <p id="totalPostsCount">{{ total_posts }}</p>
         </div>
     </div>
     
@@ -173,6 +173,10 @@
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                     Manage Users
                 </a>
+                <a href="{% url 'manage_posts' %}" class="btn-secondary" style="text-decoration:none; display:flex; align-items:center; justify-content:center; gap:8px; border: 1px solid var(--color-border-light);">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    Manage Posts
+                </a>
                 <a href="/dashboard/" class="btn-secondary" style="text-decoration:none; display:flex; align-items:center; justify-content:center; gap:8px; border: 1px solid var(--color-border-light);">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
                     View Global Feed
@@ -182,30 +186,54 @@
 
         <!-- Recent Posts Feed -->
         <div class="glass-panel content-section">
-            <h2 class="section-title">Recent Posts</h2>
-            <div class="feed-list">
+            <div class="section-header-row">
+                <h2 class="section-title">Recent Posts</h2>
+                <a href="{% url 'manage_posts' %}" class="section-link">Manage All</a>
+            </div>
+            <div class="feed-list" id="adminPostsList">
                 {% for post in recent_posts %}
-                <div class="feed-item">
+                <div class="feed-item" data-admin-post-id="{{ post.id }}">
                     <div class="feed-header">
-                        {% if post.user.studentprofile.profile_picture %}
-                            <img src="{{ post.user.studentprofile.profile_picture.url }}" class="feed-avatar clickable-avatar" data-profile-id="{{ post.user.id }}">
-                        {% else %}
-                            <img src="{% static 'images/default-avatar.png' %}" class="feed-avatar clickable-avatar" data-profile-id="{{ post.user.id }}">
-                        {% endif %}
-                        <div class="feed-meta">
-                            <strong style="color:var(--color-text-main);">{{ post.user.first_name }} {{ post.user.last_name|default:post.user.username }}</strong>
-                            <small style="color:var(--color-text-muted);">{{ post.created_at|timesince }} ago</small>
+                        <div class="feed-header-user">
+                            {% if post.user.studentprofile.profile_picture %}
+                                <img src="{{ post.user.studentprofile.profile_picture.url }}" class="feed-avatar clickable-avatar" data-profile-id="{{ post.user.id }}">
+                            {% else %}
+                                <img src="{% static 'images/default-avatar.png' %}" class="feed-avatar clickable-avatar" data-profile-id="{{ post.user.id }}">
+                            {% endif %}
+                            <div class="feed-meta">
+                                <strong style="color:var(--color-text-main);">{{ post.user.first_name }} {{ post.user.last_name|default:post.user.username }}</strong>
+                                <small style="color:var(--color-text-muted);">{{ post.created_at|timesince }} ago</small>
+                            </div>
                         </div>
+                        <button
+                            type="button"
+                            class="btn-danger-outline admin-delete-post-btn"
+                            data-post-id="{{ post.id }}"
+                            data-post-author="{{ post.user.first_name }} {{ post.user.last_name|default:post.user.username }}"
+                            data-post-preview="{{ post.content|default:'Media/Link post'|truncatewords:15 }}"
+                            aria-label="Delete post"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                            Delete
+                        </button>
                     </div>
                     <div class="feed-content">
-                        {{ post.content|truncatewords:20 }}
+                        {% if post.content %}
+                            {{ post.content|truncatewords:20 }}
+                        {% elif post.image %}
+                            <span style="color: var(--color-text-muted); font-style: italic;">[Image post]</span>
+                        {% elif post.link %}
+                            <span style="color: var(--color-text-muted); font-style: italic;">[Link post]</span>
+                        {% endif %}
                     </div>
                 </div>
                 {% empty %}
-                <div class="feed-item" style="text-align:center; color: var(--color-text-muted);">No recent posts</div>
+                <div class="feed-item admin-posts-empty" style="text-align:center; color: var(--color-text-muted);">No recent posts</div>
                 {% endfor %}
             </div>
         </div>
     </div>
 </div>
+
+{% include 'dashboard/_admin_delete_post_modal.html' %}
 {% endblock %}

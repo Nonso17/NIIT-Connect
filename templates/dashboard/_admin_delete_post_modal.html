@@ -1,0 +1,183 @@
+<!-- Admin Toast Container -->
+<div id="adminToastContainer" class="messages-container" aria-live="polite"></div>
+
+<!-- Admin Delete Post Confirmation Modal -->
+<div id="adminDeletePostModal" class="modal-overlay" onclick="closeAdminDeleteModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3>Delete Post</h3>
+            <button type="button" id="adminDeleteCloseBtn" class="close-modal" onclick="closeAdminDeleteModal()" aria-label="Close modal">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p style="font-size: 15px; line-height: 1.5; color: var(--color-text-main);">
+                Are you sure you want to permanently delete this post by <strong id="adminDeleteAuthor"></strong>? This action cannot be undone.
+            </p>
+            <div id="adminDeletePreview" class="delete-preview-box" style="display: none;"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" id="adminDeleteCancelBtn" class="btn-secondary" onclick="closeAdminDeleteModal()">Cancel</button>
+            <button type="button" id="adminDeleteConfirmBtn" class="btn-danger">Delete Post</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const modal = document.getElementById("adminDeletePostModal");
+    const authorEl = document.getElementById("adminDeleteAuthor");
+    const previewEl = document.getElementById("adminDeletePreview");
+    const confirmBtn = document.getElementById("adminDeleteConfirmBtn");
+    const cancelBtn = document.getElementById("adminDeleteCancelBtn");
+    const closeBtn = document.getElementById("adminDeleteCloseBtn");
+    const toastContainer = document.getElementById("adminToastContainer");
+
+    let targetPostId = null;
+    let targetTriggerBtn = null;
+    let isDeleting = false;
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== "") {
+            const cookies = document.cookie.split(";");
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === name + "=") {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    function showAdminToast(message, type) {
+        if (!toastContainer) return;
+        const toast = document.createElement("div");
+        toast.className = "message " + (type === "success" ? "success" : "error");
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+
+        setTimeout(function () {
+            toast.remove();
+        }, 4000);
+    }
+
+    function setLoadingState(loading) {
+        isDeleting = loading;
+        confirmBtn.disabled = loading;
+        cancelBtn.disabled = loading;
+        closeBtn.disabled = loading;
+        confirmBtn.textContent = loading ? "Deleting..." : "Delete Post";
+        if (targetTriggerBtn) {
+            targetTriggerBtn.disabled = loading;
+        }
+    }
+
+    window.openAdminDeleteModal = function (postId, author, preview, triggerBtn) {
+        if (isDeleting) return;
+        targetPostId = postId;
+        targetTriggerBtn = triggerBtn || null;
+        authorEl.textContent = author || "this user";
+
+        if (preview && preview.trim()) {
+            previewEl.textContent = preview.trim();
+            previewEl.style.display = "block";
+        } else {
+            previewEl.textContent = "";
+            previewEl.style.display = "none";
+        }
+
+        modal.classList.add("active");
+        document.body.style.overflow = "hidden";
+    };
+
+    window.closeAdminDeleteModal = function () {
+        if (isDeleting) return;
+        modal.classList.remove("active");
+        document.body.style.overflow = "";
+        targetPostId = null;
+        targetTriggerBtn = null;
+    };
+
+    document.addEventListener("click", function (e) {
+        const btn = e.target.closest(".admin-delete-post-btn");
+        if (!btn) return;
+        e.preventDefault();
+        const postId = btn.getAttribute("data-post-id");
+        const author = btn.getAttribute("data-post-author");
+        const preview = btn.getAttribute("data-post-preview");
+        openAdminDeleteModal(postId, author, preview, btn);
+    });
+
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && modal.classList.contains("active")) {
+            closeAdminDeleteModal();
+        }
+    });
+
+    confirmBtn.addEventListener("click", function () {
+        if (!targetPostId || isDeleting) return;
+
+        const postIdToDelete = targetPostId;
+        const csrfToken = getCookie("csrftoken") || "{{ csrf_token }}";
+        setLoadingState(true);
+
+        fetch("/admin-panel/posts/delete/" + postIdToDelete + "/", {
+            method: "POST",
+            headers: {
+                "X-CSRFToken": csrfToken,
+                "X-Requested-With": "XMLHttpRequest",
+            },
+        })
+            .then(function (response) {
+                return response.json().then(
+                    function (data) {
+                        return { ok: response.ok, status: response.status, data: data };
+                    },
+                    function () {
+                        return { ok: false, status: response.status, data: { error: "Unexpected server response." } };
+                    }
+                );
+            })
+            .then(function (result) {
+                if (!result.ok || !result.data.success) {
+                    const errMsg = (result.data && result.data.error) || "Failed to delete post.";
+                    showAdminToast(errMsg, "error");
+                    setLoadingState(false);
+                    return;
+                }
+
+                // Remove the deleted post from the DOM immediately
+                document.querySelectorAll('[data-admin-post-id="' + postIdToDelete + '"]').forEach(function (el) {
+                    el.remove();
+                });
+
+                // Update total posts counter if present
+                const totalPostsEl = document.getElementById("totalPostsCount");
+                if (totalPostsEl && typeof result.data.total_posts === "number") {
+                    totalPostsEl.textContent = result.data.total_posts;
+                }
+
+                // Show empty state if no posts remain in the list
+                const postsList = document.getElementById("adminPostsList");
+                if (postsList && postsList.querySelectorAll("[data-admin-post-id]").length === 0) {
+                    const emptyEl = document.createElement("div");
+                    emptyEl.className = "feed-item admin-posts-empty";
+                    emptyEl.style.textAlign = "center";
+                    emptyEl.style.color = "var(--color-text-muted)";
+                    emptyEl.style.padding = "24px 0";
+                    emptyEl.textContent = "No posts found.";
+                    postsList.appendChild(emptyEl);
+                }
+
+                setLoadingState(false);
+                closeAdminDeleteModal();
+                showAdminToast(result.data.message || "Post deleted successfully.", "success");
+            })
+            .catch(function () {
+                showAdminToast("Network error while deleting post. Please try again.", "error");
+                setLoadingState(false);
+            });
+    });
+})();
+</script>
